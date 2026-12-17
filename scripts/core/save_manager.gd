@@ -20,12 +20,14 @@ func load_progress() -> void:
 	if cfg.load(save_path) != OK:
 		unlocked_level = 1
 		return
-	# Preserve progression while clamping saves from projects with more stages.
+	# Preserve earned progress and safely clamp saves from a larger world.
 	unlocked_level = clampi(int(cfg.get_value("progress", "unlocked_level", 1)), 1, level_count)
 	completed.clear()
 	for value in cfg.get_value("progress", "completed", []):
 		var level := int(value)
 		if level >= 1 and level <= get_node("/root/LevelManager").levels.size() and not completed.has(level): completed.append(level)
+	while unlocked_level < level_count and completed.has(unlocked_level):
+		unlocked_level += 1
 	best_scores = cfg.get_value("progress", "best_scores", {})
 	best_coins = cfg.get_value("progress", "best_coins", {})
 	best_stars = cfg.get_value("progress", "best_stars", {})

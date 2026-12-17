@@ -160,7 +160,7 @@ func run_validation() -> void:
 			assert(player.velocity.y < 0.0 and player.jumps_used == 2, "Second midair jump did not launch")
 			player.jump_buffer_left = 0.12
 			await physics_frame
-			assert(player.jumps_used == 2 and player.velocity.y > -520.0, "Player received more than two jumps before landing")
+			assert(player.jumps_used == 2 and player.velocity.y > player.jump_velocity, "Player received more than two jumps before landing")
 			var previous_x := player.position.x
 			Input.action_press("ui_right")
 			for _frame in range(8): await physics_frame
@@ -244,6 +244,14 @@ func run_validation() -> void:
 		game.call("_begin_run")
 		game.set("run_score", completed_level * 1000)
 		game.set("run_coins", 2)
+		if completed_level == 5:
+			var final_boss: WorldObject = game.get("world").get_node("VolcanoBoss")
+			final_boss.boss_hit_points = 1
+			var boss_player: RunnerPlayer = game.get("player")
+			boss_player.global_position = final_boss.global_position + Vector2(0.0, -final_boss.size * 0.6)
+			boss_player.velocity = Vector2(0.0, 100.0)
+			game.call("_on_object_touched", final_boss, boss_player)
+			await process_frame
 		game.call("_complete_level")
 		assert(game.get("state") == "level_complete", "Level %d did not complete" % completed_level)
 		assert(progress_manager.unlocked_level == mini(completed_level + 1, 5), "Level %d unlock progression is incorrect" % completed_level)

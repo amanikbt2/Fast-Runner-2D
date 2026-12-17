@@ -6,5 +6,5 @@
 script = ExtResource("1")
 level_id = 5
 title = "THE VOLCANO HEART"
-description = "The final run through the heart of the volcano."
+description = "Leap across rising platforms, crumbling ledges and volcanic hazards."
 difficulty = "Expert"

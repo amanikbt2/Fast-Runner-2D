@@ -6,7 +6,6 @@ var transitioning := false
 var title: Label
 var glow_title: Label
 var subtitle: Label
-var start_button: Button
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -49,23 +48,6 @@ func _build_splash() -> void:
 	_set_box(subtitle, 0.15, 0.54, 0.85, 0.65)
 	add_child(subtitle)
 
-	start_button = Button.new()
-	start_button.name = "TapToStart"
-	start_button.text = "TAP TO START"
-	start_button.add_theme_font_size_override("font_size", 28)
-	start_button.add_theme_color_override("font_color", Color("#fff2d4"))
-	start_button.add_theme_stylebox_override("normal", _start_button_style(Color("#ae482b")))
-	start_button.add_theme_stylebox_override("hover", _start_button_style(Color("#c35b32")))
-	start_button.add_theme_stylebox_override("pressed", _start_button_style(Color("#873820")))
-	start_button.anchor_left = 0.35
-	start_button.anchor_right = 0.65
-	start_button.anchor_top = 0.68
-	start_button.anchor_bottom = 0.78
-	start_button.focus_mode = Control.FOCUS_NONE
-	start_button.modulate.a = 0.0
-	start_button.pressed.connect(_transition_to_menu)
-	add_child(start_button)
-
 func _animate_splash() -> void:
 	await get_tree().process_frame
 	title.pivot_offset = title.size * 0.5
@@ -80,22 +62,8 @@ func _animate_splash() -> void:
 	var subtitle_tween := create_tween()
 	subtitle_tween.tween_interval(0.28)
 	subtitle_tween.tween_property(subtitle, "modulate:a", 1.0, 0.48).set_ease(Tween.EASE_OUT)
-	var button_tween := create_tween()
-	button_tween.tween_interval(0.45)
-	button_tween.tween_property(start_button, "modulate:a", 1.0, 0.4).set_ease(Tween.EASE_OUT)
-	var pulse := create_tween().set_loops()
-	pulse.tween_property(start_button, "scale", Vector2(1.04, 1.04), 0.65).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	pulse.tween_property(start_button, "scale", Vector2.ONE, 0.65).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-
-func _input(event: InputEvent) -> void:
-	if transitioning:
-		return
-	if event is InputEventScreenTouch and event.pressed:
-		_transition_to_menu()
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		_transition_to_menu()
-	elif event is InputEventKey and event.pressed and not event.echo:
-		_transition_to_menu()
+	await get_tree().create_timer(2.0).timeout
+	_transition_to_menu()
 
 func _transition_to_menu() -> void:
 	if transitioning:
@@ -128,15 +96,3 @@ func _make_label(text_value: String, font_size: int, color: Color) -> Label:
 	label.add_theme_constant_override("shadow_offset_y", 5)
 	label.clip_text = false
 	return label
-
-func _start_button_style(fill: Color) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = fill
-	style.border_color = Color("#ffc44f")
-	style.set_border_width_all(3)
-	style.set_corner_radius_all(18)
-	style.content_margin_left = 18
-	style.content_margin_right = 18
-	style.content_margin_top = 8
-	style.content_margin_bottom = 8
-	return style

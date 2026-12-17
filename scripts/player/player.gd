@@ -6,12 +6,12 @@ signal damaged(health: int)
 signal landed
 
 @export var run_speed: float = 285.0
-@export var jump_velocity: float = -520.0
+@export var jump_velocity: float = -550.0
 @export var gravity: float = 1100.0
 @export var max_health: int = 3
 @export_range(1, 2, 1) var max_jumps: int = 2
-@export var coyote_time: float = 0.12
-@export var jump_buffer_time: float = 0.14
+@export var coyote_time: float = 0.14
+@export var jump_buffer_time: float = 0.16
 var health: int = 3
 var invulnerable: float = 0.0
 var coyote_left: float = 0.0
@@ -45,7 +45,9 @@ func _physics_process(delta: float) -> void:
 		velocity.y += gravity * delta
 		coyote_left = maxf(0.0, coyote_left - delta)
 	else:
-		if velocity.y > 0.0: landed.emit()
+		if velocity.y > 0.0:
+			landed.emit()
+			get_node("/root/AudioManager").play_tone(250.0, 0.045)
 		velocity.y = 0.0
 		coyote_left = coyote_time
 		jumps_used = 0
@@ -63,7 +65,9 @@ func _physics_process(delta: float) -> void:
 	elif Input.is_action_just_released("jump") and velocity.y < -150.0:
 		velocity.y *= 0.55
 	var move_direction := Input.get_axis("ui_left", "ui_right")
-	velocity.x = move_direction * run_speed * speed_multiplier
+	var target_speed := move_direction * run_speed * speed_multiplier
+	var horizontal_acceleration := 2200.0 if move_direction == 0.0 else (1800.0 if is_on_floor() else 1400.0)
+	velocity.x = move_toward(velocity.x, target_speed, horizontal_acceleration * delta)
 	if move_direction != 0.0:
 		facing = signf(move_direction)
 	move_and_slide()
@@ -78,6 +82,13 @@ func _physics_process(delta: float) -> void:
 		var run_phase := run_animation_time * 14.0
 		visual.position.y = -absf(sin(run_phase)) * 2.0 if is_running else 0.0
 		visual.scale.x = facing
+		visual.scale.y = 0.9 if invulnerable > 0.8 else 1.0
+		if invulnerable > 0.8:
+			visual.rotation = facing * 0.16
+		elif not is_on_floor():
+			visual.rotation = facing * (-0.08 if velocity.y < 0.0 else 0.1)
+		else:
+			visual.rotation = 0.0
 		blinking = invulnerable > 0.0 and int(Time.get_ticks_msec() / 90) % 2 == 0
 		visual.modulate.a = 0.38 if blinking else 1.0
 		var shield_ring := visual.get_node_or_null("ShieldRing") as Line2D
@@ -87,14 +98,18 @@ func _physics_process(delta: float) -> void:
 		for limb in visual.get_children():
 			if limb is Line2D and String(limb.name).begins_with("Leg"):
 				var side := -1.0 if String(limb.name).ends_with("Left") else 1.0
-				var leg_phase := run_phase + (PI if side > 0.0 else 0.0)
-				var swing := sin(leg_phase) * 6.0 if is_running else 0.0
-				var lift := maxf(0.0, cos(leg_phase)) * 2.0 if is_running else 0.0
-				limb.points = PackedVector2Array([
-					Vector2(side * 6.0, 11.0),
-					Vector2(side * 7.0 + swing * 0.45, 18.0 - lift),
-					Vector2(side * 7.0 + swing, 22.0 - lift)
-				])
+				if not is_on_floor():
+					var tuck := -1.0 if velocity.y < 0.0 else 1.0
+					limb.points = PackedVector2Array([Vector2(side * 6.0, 11.0), Vector2(side * 8.0, 16.0), Vector2(side * (7.0 + tuck * 3.0), 19.0)])
+				else:
+					var leg_phase := run_phase + (PI if side > 0.0 else 0.0)
+					var swing := sin(leg_phase) * 6.0 if is_running else 0.0
+					var lift := maxf(0.0, cos(leg_phase)) * 2.0 if is_running else 0.0
+					limb.points = PackedVector2Array([
+						Vector2(side * 6.0, 11.0),
+						Vector2(side * 7.0 + swing * 0.45, 18.0 - lift),
+						Vector2(side * 7.0 + swing, 22.0 - lift)
+					])
 
 func take_damage(amount: int = 1) -> void:
 	if invulnerable > 0.0: return
@@ -152,10 +167,11 @@ func _build_visual() -> void:
 	_add_polygon("FrontArm", [Vector2(7, -7), Vector2(12, -3), Vector2(9, 3), Vector2(4, 0)], Color("#26384a"))
 	_add_polygon("FrontHand", [Vector2(8, 1), Vector2(12, 0), Vector2(14, 4), Vector2(10, 7)], Color("#e8b9a0"))
 	_add_ellipse("Hood", Vector2(0, -21), Vector2(16, 16), Color("#172331"))
-	_add_ellipse("FaceWrap", Vector2(1, -19), Vector2(12, 9), Color("#b77867"))
-	_add_polygon("Mask", [Vector2(-12, -19), Vector2(-8, -24), Vector2(8, -24), Vector2(13, -19), Vector2(10, -13), Vector2(-9, -13)], Color("#253848"))
-	_add_polygon("EyeLeft", [Vector2(-7, -21), Vector2(-1, -20), Vector2(-6, -18)], Color("#fff1d0"))
-	_add_polygon("EyeRight", [Vector2(2, -20), Vector2(8, -21), Vector2(6, -18)], Color("#fff1d0"))
+	# Side profile: the single visible eye and nose point toward the running direction.
+	_add_ellipse("FaceWrap", Vector2(5, -19), Vector2(10, 8), Color("#b77867"))
+	_add_polygon("Mask", [Vector2(-9, -23), Vector2(-5, -27), Vector2(5, -26), Vector2(11, -23), Vector2(16, -19), Vector2(11, -17), Vector2(7, -14), Vector2(-7, -15), Vector2(-12, -19)], Color("#253848"))
+	_add_polygon("VisibleEye", [Vector2(5, -22), Vector2(11, -21), Vector2(7, -19)], Color("#fff1d0"))
+	_add_polygon("EyeBrow", [Vector2(3, -24), Vector2(11, -23), Vector2(10, -22), Vector2(4, -22)], Color("#172331"))
 	_add_polygon("HoodBand", [Vector2(-13, -25), Vector2(-8, -33), Vector2(4, -36), Vector2(13, -29), Vector2(9, -27), Vector2(3, -31), Vector2(-7, -28)], Color("#253848"))
 	_add_polygon("HoodSeam", [Vector2(-8, -29), Vector2(-4, -31), Vector2(-2, -30), Vector2(-6, -28)], Color("#53697a"))
 	for offset in [-7.0, 7.0]:

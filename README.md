@@ -8,7 +8,7 @@ Generated tones provide button and gameplay sound feedback. A background music t
 
 Open this folder (`Mario1`) in Godot 4.6.3 and press **F6** or **F5**. The main scene is `res://scenes/main/main.tscn`.
 
-- Desktop: Left/Right Arrow moves; Space, W, or Up Arrow jumps; Escape pauses; R restarts the current stage.
+- Desktop: Left/Right Arrow moves; Space, W, or Up Arrow jumps; Escape pauses; R restarts the current stage; F3 toggles hitbox debug.
 - Android: use the on-screen direction and JUMP buttons, plus pause. Set the device to landscape.
 
 ## Project layout

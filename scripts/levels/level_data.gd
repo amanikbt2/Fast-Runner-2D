@@ -2,6 +2,8 @@ extends Resource
 class_name LevelData
 
 @export_range(1, 99, 1) var level_id: int = 1
+@export_range(1, 5, 1) var world_id: int = 1
+@export_range(1, 999, 1) var global_level_id: int = 1
 @export var title: String = ""
 @export_multiline var description: String = ""
 @export_enum("Easy", "Normal", "Hard", "Expert") var difficulty: String = "Easy"
