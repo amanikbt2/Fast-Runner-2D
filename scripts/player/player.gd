@@ -1,6 +1,8 @@
 extends CharacterBody2D
 class_name RunnerPlayer
 
+const TEST_PLAYER_ASSET_PACK := true
+
 signal died
 signal damaged(health: int)
 signal landed
@@ -27,6 +29,8 @@ var body_color := Color("#e9502b")
 var visual: Node2D
 var blinking: bool = false
 var run_animation_time: float = 0.0
+var character_sprite: AnimatedSprite2D
+var current_character_animation: String = ""
 
 func _ready() -> void:
 	health = max_health
@@ -110,6 +114,8 @@ func _physics_process(delta: float) -> void:
 						Vector2(side * 7.0 + swing * 0.45, 18.0 - lift),
 						Vector2(side * 7.0 + swing, 22.0 - lift)
 					])
+		if character_sprite:
+			_update_test_character_animation()
 
 func take_damage(amount: int = 1) -> void:
 	if invulnerable > 0.0: return
@@ -150,6 +156,16 @@ func _build_visual() -> void:
 	visual = Node2D.new()
 	visual.name = "VisualRoot"
 	add_child(visual)
+	if TEST_PLAYER_ASSET_PACK:
+		_build_test_character_visual()
+		var test_shape := CollisionShape2D.new()
+		var test_capsule := CapsuleShape2D.new()
+		test_capsule.radius = 13.0
+		test_capsule.height = 46.0
+		test_shape.shape = test_capsule
+		test_shape.position.y = -1.0
+		add_child(test_shape)
+		return
 	var shadow := Polygon2D.new()
 	shadow.name = "Shadow"
 	shadow.polygon = PackedVector2Array([Vector2(-18, 2), Vector2(-12, -2), Vector2(11, -2), Vector2(18, 2), Vector2(11, 5), Vector2(-12, 5)])
@@ -207,6 +223,85 @@ func _build_visual() -> void:
 	shape.shape = capsule
 	shape.position.y = -1
 	add_child(shape)
+
+func _build_test_character_visual() -> void:
+	var shadow := Polygon2D.new()
+	shadow.name = "Shadow"
+	shadow.polygon = PackedVector2Array([Vector2(-18, 2), Vector2(-12, -2), Vector2(11, -2), Vector2(18, 2), Vector2(11, 5), Vector2(-12, 5)])
+	shadow.color = Color(0.08, 0.04, 0.07, 0.55)
+	shadow.position.y = 20.0
+	visual.add_child(shadow)
+	var frames := SpriteFrames.new()
+	frames.remove_animation("default")
+	_add_test_animation(frames, "idle", "idle-e.png", Vector2i(64, 64), 3, 4.0, true)
+	_add_test_animation(frames, "run", "run-e.png", Vector2i(64, 64), 6, 10.0, true)
+	_add_test_animation(frames, "jump", "jump.png", Vector2i(96, 96), 8, 9.0, true)
+	_add_test_animation(frames, "death", "deth.png", Vector2i(96, 96), 8, 10.0, false)
+	character_sprite = AnimatedSprite2D.new()
+	character_sprite.name = "TestPlayerSprite"
+	character_sprite.sprite_frames = frames
+	character_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	character_sprite.position = Vector2(0.0, -7.0)
+	character_sprite.play("idle")
+	visual.add_child(character_sprite)
+	var shield_ring := Line2D.new()
+	shield_ring.name = "ShieldRing"
+	shield_ring.width = 3.0
+	shield_ring.default_color = Color("#65e8e8", 0.85)
+	shield_ring.closed = true
+	shield_ring.visible = false
+	for i in range(25):
+		var angle := TAU * float(i) / 24.0
+		shield_ring.add_point(Vector2(cos(angle) * 25.0, sin(angle) * 29.0 - 2.0))
+	visual.add_child(shield_ring)
+	var speed_trail := Line2D.new()
+	speed_trail.name = "SpeedTrail"
+	speed_trail.width = 4.0
+	speed_trail.default_color = Color("#ffb34a", 0.8)
+	speed_trail.points = PackedVector2Array([Vector2(-18, -4), Vector2(-31, 1), Vector2(-22, 7)])
+	speed_trail.visible = false
+	visual.add_child(speed_trail)
+
+func _add_test_animation(frames: SpriteFrames, animation: String, filename: String, frame_size: Vector2i, frame_count: int, fps: float, looping: bool) -> void:
+	var path := "res://assets/testing/player-pack/player0/%s" % filename
+	var strip := load(path) as Texture2D
+	if strip == null:
+		push_warning("Could not load test character animation: " + path)
+		return
+	frames.add_animation(animation)
+	frames.set_animation_speed(animation, fps)
+	frames.set_animation_loop(animation, looping)
+	for frame_index in range(frame_count):
+		var atlas := AtlasTexture.new()
+		atlas.atlas = strip
+		atlas.region = Rect2(frame_index * frame_size.x, 0, frame_size.x, frame_size.y)
+		frames.add_frame(animation, atlas)
+
+func _update_test_character_animation() -> void:
+	var animation := "idle"
+	if health <= 0:
+		animation = "death"
+	elif not is_on_floor():
+		animation = "jump"
+	elif run_started and absf(velocity.x) > 5.0:
+		animation = "run"
+	var animation_key := animation + ("_w" if facing < 0.0 else "_e") if animation in ["idle", "run"] else animation
+	if animation_key == current_character_animation:
+		return
+	current_character_animation = animation_key
+	if animation == "idle" or animation == "run":
+		var direction_suffix := "e.png" if facing >= 0.0 else "w.png"
+		var filename := "idle-%s" % direction_suffix if animation == "idle" else "run-%s" % direction_suffix
+		var frame_size := Vector2i(64, 64)
+		var frame_count := 3 if animation == "idle" else 6
+		var fps := 4.0 if animation == "idle" else 10.0
+		var strip := load("res://assets/testing/player-pack/player0/%s" % filename) as Texture2D
+		if strip:
+			var frames := character_sprite.sprite_frames
+			frames.remove_animation(animation)
+			_add_test_animation(frames, animation, filename, frame_size, frame_count, fps, true)
+	character_sprite.play(animation)
+	character_sprite.flip_h = facing < 0.0 and animation in ["jump", "death"]
 
 func _add_polygon(node_name: String, points: Array[Vector2], color: Color) -> Polygon2D:
 	var polygon := Polygon2D.new()
