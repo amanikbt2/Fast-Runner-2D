@@ -87,9 +87,16 @@ func consume() -> void:
 func _draw() -> void:
 	match kind:
 		"coin":
-			draw_circle(Vector2.ZERO, size, Color("#ffab27"))
-			draw_circle(Vector2.ZERO, size * 0.75, Color("#ffd34e"))
-			draw_line(Vector2(-3, -8), Vector2(-3, 8), Color("#fff2a6"), 3.0)
+			draw_circle(Vector2(1.0, 2.0), size, Color("#713418"))
+			draw_circle(Vector2.ZERO, size, Color("#f7781c"))
+			draw_circle(Vector2.ZERO, size * 0.77, Color("#ffc52e"))
+			var star := PackedVector2Array()
+			for point_index in range(10):
+				var angle := -PI * 0.5 + float(point_index) * PI / 5.0
+				var radius := size * (0.56 if point_index % 2 == 0 else 0.25)
+				star.append(Vector2(cos(angle), sin(angle)) * radius)
+			draw_colored_polygon(star, Color("#ffef75"))
+			draw_arc(Vector2.ZERO, size * 0.86, -2.5, -1.0, 12, Color("#fff6b0"), 2.0)
 		"candy":
 			draw_texture_rect(KENNEY_CANDY_TEXTURE, Rect2(Vector2(-size, -size), Vector2(size * 2.0, size * 2.0)), false)
 		"crystal":

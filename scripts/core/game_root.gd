@@ -4,6 +4,9 @@ const PLAYER_SCRIPT := preload("res://scripts/player/player.gd")
 const OBJECT_SCRIPT := preload("res://scripts/worlds/world_object.gd")
 const MOVING_PLATFORM_SCRIPT := preload("res://scripts/worlds/moving_platform.gd")
 const HOME_BACKGROUND := preload("res://assets/backgrounds/home_screen.png")
+const LEVEL_ONE_VOLCANO_BACKGROUND := preload("res://assets/backgrounds/home_volcano.png")
+const BLOCK_GRASS_TEXTURE := preload("res://assets/kenney/kenney_block-pack/PNG/Default (64px)/tileGrass.png")
+const BLOCK_CRATE_TEXTURE := preload("res://assets/kenney/kenney_block-pack/PNG/Default (64px)/box.png")
 const HOME_NINJA_SCRIPT := preload("res://scripts/menu/home_ninja.gd")
 const WORLD_SELECT_BACKGROUND := preload("res://assets/backgrounds/world_select.png")
 const WORLD_SELECT_AMBIENCE_SCRIPT := preload("res://scripts/core/world_select_ambience.gd")
@@ -24,6 +27,7 @@ var world: Node2D
 var camera: Camera2D
 var ui: CanvasLayer
 var hud_label: Label
+var hud_hearts_label: Label
 var progress_bar: ProgressBar
 var power_label: Label
 var touch_jump: Button
@@ -494,6 +498,7 @@ func start_level(level: int) -> void:
 	player.name = "Player"
 	player.position = start_position
 	player.run_speed = float(level_data.speed)
+	player.art_scale = get_viewport_rect().size.y / 186.0 if selected_world_id == 1 and int(level_data.get("world_level", 1)) == 1 else 1.0
 	player.run_started = false
 	player.died.connect(_on_player_died)
 	player.damaged.connect(func(_health: int): _update_hud())
@@ -566,6 +571,21 @@ func _build_level_world() -> void:
 		ember.color = ground_wave_colors[world_id - 1].lerp(Color.WHITE, 0.2)
 		ember.color.a = 0.55
 		bg.add_child(ember)
+	if world_id == 1 and world_level == 1:
+		for background_piece in bg.get_children():
+			background_piece.visible = false
+		var volcanic_parallax := Parallax2D.new()
+		volcanic_parallax.name = "VolcanicArtwork"
+		volcanic_parallax.scroll_scale = Vector2(0.025, 0.0)
+		volcanic_parallax.repeat_size = Vector2(1280.0, 0.0)
+		bg.add_child(volcanic_parallax)
+		var volcanic_art := Sprite2D.new()
+		volcanic_art.name = "VolcanicLandscape"
+		volcanic_art.texture = LEVEL_ONE_VOLCANO_BACKGROUND
+		volcanic_art.centered = false
+		volcanic_art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		volcanic_art.scale = Vector2(1280.0 / LEVEL_ONE_VOLCANO_BACKGROUND.get_width(), 720.0 / LEVEL_ONE_VOLCANO_BACKGROUND.get_height())
+		volcanic_parallax.add_child(volcanic_art)
 	var lava := Polygon2D.new()
 	lava.name = "LavaRiver"
 	lava.polygon = PackedVector2Array([Vector2(0,615),Vector2(level_length + 2000,615),Vector2(level_length + 2000,950),Vector2(0,950)])
@@ -584,8 +604,9 @@ func _build_level_world() -> void:
 		var phase_offset := float(platform_data[7]) if platform_data.size() > 7 else 0.0
 		var platform_skin := str(platform_data[8]) if platform_data.size() > 8 else ""
 		_add_platform(float(platform_data[0]), float(platform_data[1]), float(platform_data[2]), str(platform_data[3]), movement_axis, travel_distance, cycle_speed, phase_offset, platform_skin)
+	var coin_size := 20.0 if world_id == 1 and world_level == 1 else 13.0
 	for coin_data in level_data.coins:
-		_spawn_object("coin", Vector2(coin_data[0], coin_data[1]), 13.0)
+		_spawn_object("coin", Vector2(coin_data[0], coin_data[1]), coin_size)
 	for hazard in level_data.hazards:
 		_spawn_hazard(Vector2(hazard[0], hazard[1]), str(hazard[2]))
 	for box in level_data.get("boxes", []):
@@ -612,13 +633,18 @@ func _build_level_world() -> void:
 		_spawn_object("candy", Vector2(3850.0, 388.0), 15.0)
 	var gate := _spawn_object("gate", Vector2(level_length - 110.0, 445.0), 28.0)
 	gate.name = "FinishGate"
-	start_position = Vector2(95, float(level_data.platforms[0][1]) - 75)
+	var start_x := 235.0 if world_id == 1 and world_level == 1 else 95.0
+	var start_offset := 23.0 if world_id == 1 and world_level == 1 else 75.0
+	start_position = Vector2(start_x, float(level_data.platforms[0][1]) - start_offset)
 
 func _add_platform(x: float, top: float, width: float, kind: String, movement_axis: String = "horizontal", travel_distance: float = 62.0, cycle_speed: float = 1.15, phase_offset: float = 0.0, platform_skin: String = "") -> void:
 	var rock_colors := [Color("#51444b"), Color("#896143"), Color("#49617f"), Color("#455b3e"), Color("#40385e")]
 	var rock_top_colors := [Color("#78676a"), Color("#b48854"), Color("#83b8d7"), Color("#719457"), Color("#8272b7")]
 	var safe_top_colors := [Color("#79a74a"), Color("#d6aa5c"), Color("#a6edf5"), Color("#76bd52"), Color("#a389df")]
 	var world_index := selected_world_id - 1
+	var world_level := int(level_data.get("world_level", current_level))
+	if platform_skin.is_empty() and selected_world_id == 1 and world_level == 1 and kind in ["grass", "rock"]:
+		platform_skin = "block_grass"
 	if platform_skin.is_empty() and selected_world_id == 3 and kind in ["grass", "moving"]:
 		platform_skin = "kenney_snow"
 	var platform: Node2D = MOVING_PLATFORM_SCRIPT.new() if kind == "moving" else StaticBody2D.new()
@@ -643,7 +669,16 @@ func _add_platform(x: float, top: float, width: float, kind: String, movement_ax
 	var top_edge := Polygon2D.new()
 	top_edge.polygon = PackedVector2Array([Vector2(-width/2,-25),Vector2(-width/2+45,-27),Vector2(-width/2+88,-24),Vector2(width/2-34,-25),Vector2(width/2,-21),Vector2(width/2,-16),Vector2(-width/2,-17)])
 	top_edge.color = safe_top_colors[world_index] if kind == "grass" else rock_top_colors[world_index]
-	if platform_skin in ["kenney_grass", "kenney_snow"]:
+	if platform_skin == "block_grass":
+		var tile_count := maxi(1, ceili(width / 64.0))
+		for tile_index in range(tile_count):
+			var tile := Sprite2D.new()
+			tile.texture = BLOCK_GRASS_TEXTURE
+			tile.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			tile.position = Vector2(-width * 0.5 + (float(tile_index) + 0.5) * width / tile_count, 11.0)
+			tile.scale.x = width / tile_count / 64.0
+			platform.add_child(tile)
+	elif platform_skin in ["kenney_grass", "kenney_snow"]:
 		var tile_path := "res://assets/kenney/kenney_pixel-platformer/Tiles/tile_0000.png" if platform_skin == "kenney_grass" else "res://assets/kenney/kenney_tiny-ski/Tiles/tile_0000.png"
 		var terrain_tile := load(tile_path) as Texture2D
 		if terrain_tile != null:
@@ -657,7 +692,7 @@ func _add_platform(x: float, top: float, width: float, kind: String, movement_ax
 				platform.add_child(tile)
 	else:
 		platform.add_child(top_edge)
-	if kind == "grass" and selected_world_id in [1, 4]:
+	if kind == "grass" and selected_world_id in [1, 4] and platform_skin != "block_grass":
 		for j in range(int(width / 105.0)):
 			var tuft := Line2D.new()
 			tuft.width = 3
@@ -701,6 +736,15 @@ func _add_box_obstacle(center_x: float, ground_y: float, width: float, height: f
 	shape.size = Vector2(width, height)
 	collision.shape = shape
 	box.add_child(collision)
+	if selected_world_id == 1 and int(level_data.get("world_level", current_level)) == 1:
+		var crate := Sprite2D.new()
+		crate.name = "KenneyWoodenCrate"
+		crate.texture = BLOCK_CRATE_TEXTURE
+		crate.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		crate.scale = Vector2(width / 24.0, height / 28.0)
+		box.add_child(crate)
+		world.add_child(box)
+		return
 	var face := Polygon2D.new()
 	face.polygon = PackedVector2Array([
 		Vector2(-width * 0.5, -height * 0.5), Vector2(width * 0.5, -height * 0.5),
@@ -801,15 +845,19 @@ func _on_object_touched(object: WorldObject, actor: Node2D) -> void:
 
 func _build_hud() -> void:
 	_clear_ui()
-	var top := _card(Vector2(24, 18), Vector2(360, 104))
+	var top := _card(Vector2(24, 18), Vector2(380, 104))
 	panel.add_child(top)
 	var level_label := _label("LEVEL %02d  •  %s" % [int(level_data.get("world_level", current_level)), level_data.name], 19, Color("#ffca6a"))
 	level_label.position = Vector2(42, 28)
-	level_label.size = Vector2(330, 28)
+	level_label.size = Vector2(344, 28)
 	panel.add_child(level_label)
-	hud_label = _label("♥ ♥ ♥     COINS 0     SCORE 0", 19, Color("#fff4e7"))
-	hud_label.position = Vector2(42, 64)
-	hud_label.size = Vector2(340, 34)
+	hud_hearts_label = _label("♥ ♥ ♥", 25, Color("#ff3848"))
+	hud_hearts_label.position = Vector2(42, 60)
+	hud_hearts_label.size = Vector2(128, 36)
+	panel.add_child(hud_hearts_label)
+	hud_label = _label("COINS 0   SCORE 00000", 17, Color("#fff4e7"))
+	hud_label.position = Vector2(170, 65)
+	hud_label.size = Vector2(218, 30)
 	panel.add_child(hud_label)
 	progress_bar = ProgressBar.new()
 	progress_bar.position = Vector2(390, 35)
@@ -894,7 +942,9 @@ func _update_hud() -> void:
 	var hearts := ""
 	for i in range(player.health): hearts += "♥ "
 	for i in range(player.max_health - player.health): hearts += "♡ "
-	hud_label.text = "%s  COINS %d  SCORE %05d" % [hearts, run_coins, run_score]
+	if is_instance_valid(hud_hearts_label):
+		hud_hearts_label.text = hearts.strip_edges()
+	hud_label.text = "COINS %d   SCORE %05d" % [run_coins, run_score]
 	if is_instance_valid(progress_bar): progress_bar.value = player.position.x
 	if is_instance_valid(power_label):
 		var active := "SHIELD" if player.shield_hits > 0 else ("MAGNET" if player.magnet_time > 0.0 else ("SPEED BOOST" if player.speed_multiplier > 1.0 else ""))

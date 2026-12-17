@@ -1,7 +1,7 @@
 extends CharacterBody2D
 class_name RunnerPlayer
 
-const TEST_PLAYER_ASSET_PACK := true
+const TEST_PLAYER_ASSET_PACK := false
 
 signal died
 signal damaged(health: int)
@@ -29,6 +29,7 @@ var body_color := Color("#e9502b")
 var visual: Node2D
 var blinking: bool = false
 var run_animation_time: float = 0.0
+var art_scale: float = 1.0
 var character_sprite: AnimatedSprite2D
 var current_character_animation: String = ""
 
@@ -84,9 +85,11 @@ func _physics_process(delta: float) -> void:
 		if is_running:
 			run_animation_time += delta
 		var run_phase := run_animation_time * 14.0
-		visual.position.y = -absf(sin(run_phase)) * 2.0 if is_running else 0.0
-		visual.scale.x = facing
-		visual.scale.y = 0.9 if invulnerable > 0.8 else 1.0
+		var run_bob := -absf(sin(run_phase)) * 2.0 if is_running else 0.0
+		visual.position.y = run_bob - 25.0 * (art_scale - 1.0)
+		var visual_facing := facing if not character_sprite else 1.0
+		var vertical_squash := 0.9 if invulnerable > 0.8 else 1.0
+		visual.scale = Vector2(visual_facing, vertical_squash) * art_scale
 		if invulnerable > 0.8:
 			visual.rotation = facing * 0.16
 		elif not is_on_floor():
@@ -174,13 +177,13 @@ func _build_visual() -> void:
 	visual.add_child(shadow)
 	_add_polygon("ScarfTail", [Vector2(-9, -7), Vector2(-17, -8), Vector2(-29, -3), Vector2(-20, -3), Vector2(-32, 1), Vector2(-15, 0), Vector2(-8, -2)], Color("#db3348"))
 	_add_polygon("ScarfTailHighlight", [Vector2(-15, -6), Vector2(-27, -3), Vector2(-18, -4), Vector2(-10, -5)], Color("#ff6670"))
-	_add_polygon("BackArm", [Vector2(-10, -5), Vector2(-17, -1), Vector2(-13, 5), Vector2(-6, 1)], Color("#182332"))
+	_add_polygon("BackArm", [Vector2(-10, -5), Vector2(-17, -1), Vector2(-13, 5), Vector2(-6, 1)], Color("#8c2c24"))
 	_add_polygon("BackHand", [Vector2(-15, 3), Vector2(-11, 1), Vector2(-8, 5), Vector2(-12, 8)], Color("#e8b9a0"))
-	_add_polygon("Body", [Vector2(-11, -9), Vector2(-5, -13), Vector2(6, -12), Vector2(12, -6), Vector2(10, 8), Vector2(6, 13), Vector2(-8, 12), Vector2(-12, 6)], Color("#202c3b"))
-	_add_polygon("ChestPanel", [Vector2(-5, -10), Vector2(1, -11), Vector2(7, -6), Vector2(4, 3), Vector2(-2, 0)], Color("#33475a"))
+	_add_polygon("Body", [Vector2(-11, -9), Vector2(-5, -13), Vector2(6, -12), Vector2(12, -6), Vector2(10, 8), Vector2(6, 13), Vector2(-8, 12), Vector2(-12, 6)], Color("#b63828"))
+	_add_polygon("ChestPanel", [Vector2(-5, -10), Vector2(1, -11), Vector2(7, -6), Vector2(4, 3), Vector2(-2, 0)], Color("#ef5735"))
 	_add_polygon("Belt", [Vector2(-11, 5), Vector2(10, 4), Vector2(11, 9), Vector2(-10, 10)], Color("#cfaa62"))
 	_add_polygon("BeltKnot", [Vector2(0, 5), Vector2(4, 7), Vector2(0, 10), Vector2(-3, 8)], Color("#f0d28d"))
-	_add_polygon("FrontArm", [Vector2(7, -7), Vector2(12, -3), Vector2(9, 3), Vector2(4, 0)], Color("#26384a"))
+	_add_polygon("FrontArm", [Vector2(7, -7), Vector2(12, -3), Vector2(9, 3), Vector2(4, 0)], Color("#d9482e"))
 	_add_polygon("FrontHand", [Vector2(8, 1), Vector2(12, 0), Vector2(14, 4), Vector2(10, 7)], Color("#e8b9a0"))
 	_add_ellipse("Hood", Vector2(0, -21), Vector2(16, 16), Color("#172331"))
 	# Side profile: the single visible eye and nose point toward the running direction.
@@ -233,8 +236,8 @@ func _build_test_character_visual() -> void:
 	visual.add_child(shadow)
 	var frames := SpriteFrames.new()
 	frames.remove_animation("default")
-	_add_test_animation(frames, "idle", "idle-e.png", Vector2i(64, 64), 3, 4.0, true)
-	_add_test_animation(frames, "run", "run-e.png", Vector2i(64, 64), 6, 10.0, true)
+	_add_test_animation(frames, "idle", "idle-e.png", Vector2i(48, 64), 4, 4.0, true)
+	_add_test_animation(frames, "run", "run-e.png", Vector2i(48, 64), 8, 10.0, true)
 	_add_test_animation(frames, "jump", "jump.png", Vector2i(96, 96), 8, 9.0, true)
 	_add_test_animation(frames, "death", "deth.png", Vector2i(96, 96), 8, 10.0, false)
 	character_sprite = AnimatedSprite2D.new()
@@ -292,8 +295,8 @@ func _update_test_character_animation() -> void:
 	if animation == "idle" or animation == "run":
 		var direction_suffix := "e.png" if facing >= 0.0 else "w.png"
 		var filename := "idle-%s" % direction_suffix if animation == "idle" else "run-%s" % direction_suffix
-		var frame_size := Vector2i(64, 64)
-		var frame_count := 3 if animation == "idle" else 6
+		var frame_size := Vector2i(48, 64)
+		var frame_count := 4 if animation == "idle" else 8
 		var fps := 4.0 if animation == "idle" else 10.0
 		var strip := load("res://assets/testing/player-pack/player0/%s" % filename) as Texture2D
 		if strip:
