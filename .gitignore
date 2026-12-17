@@ -1,0 +1,7 @@
+.godot/
+*.tmp
+*.bak
+/*.png
+/*.jpeg
+/*.png.import
+/*.jpeg.import
