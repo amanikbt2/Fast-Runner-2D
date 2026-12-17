@@ -138,14 +138,14 @@ func _show_main_menu() -> void:
 	count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	count_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	count_panel.add_child(count_label)
-	_home_hotspot(Vector2(440, 270), Vector2(400, 98), _show_world_select)
-	_home_hotspot(Vector2(475, 370), Vector2(330, 75), _show_world_select)
-	_home_hotspot(Vector2(475, 445), Vector2(330, 73), _show_settings)
-	_home_hotspot(Vector2(475, 520), Vector2(330, 72), _show_about)
-	_home_hotspot(Vector2(475, 594), Vector2(330, 72), func(): get_tree().quit())
+	_home_hotspot(Vector2(490, 581), Vector2(320, 120), _show_world_select)
+	_home_hotspot(Vector2(112, 594), Vector2(178, 105), _show_world_select)
+	_home_hotspot(Vector2(292, 594), Vector2(187, 105), _show_settings)
+	_home_hotspot(Vector2(825, 594), Vector2(185, 105), _show_about)
+	_home_hotspot(Vector2(1008, 594), Vector2(170, 105), func(): get_tree().quit())
 	_home_hotspot(Vector2(1088, 14), Vector2(78, 78), _toggle_music)
 	_home_hotspot(Vector2(1183, 14), Vector2(78, 78), _toggle_sfx)
-	_home_hotspot(Vector2(203, 20), Vector2(55, 65), func(): _show_toast("COIN SHOP COMING SOON", 1.4))
+	_home_hotspot(Vector2(185, 18), Vector2(60, 65), func(): _show_toast("COIN SHOP COMING SOON", 1.4))
 
 func _home_background() -> void:
 	var background := TextureRect.new()

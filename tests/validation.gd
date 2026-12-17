@@ -51,7 +51,7 @@ func run_validation() -> void:
 	var home_buttons: Array[Node] = game.get("panel").find_children("*", "Button", true, false)
 	assert(home_buttons.size() == 8, "Home screen buttons and icon hit areas are missing")
 	for button in home_buttons:
-		if button is Button and button.position == Vector2(440, 270):
+		if button is Button and button.position == Vector2(490, 581):
 			button.emit_signal("pressed")
 			break
 	assert(game.get("state") == "world_select", "Home PLAY hit area did not open world selection")
