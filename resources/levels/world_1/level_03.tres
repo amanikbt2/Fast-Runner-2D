@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="LevelData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/levels/level_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+level_id = 3
+title = "THE FIRE CAVERNS"
+description = "Read the warning lights and use your shield well."
+difficulty = "Normal"

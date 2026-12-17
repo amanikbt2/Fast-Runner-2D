@@ -18,9 +18,16 @@ func configure(object_kind: String, radius: float = 15.0) -> void:
 	size = radius
 	monitoring = true
 	var collision := CollisionShape2D.new()
-	var shape := CircleShape2D.new()
-	shape.radius = size
-	collision.shape = shape
+	if kind == "fire_hazard":
+		# Keep damage inside the visible flame so the player must visibly touch it.
+		var flame_core := RectangleShape2D.new()
+		flame_core.size = Vector2(size * 0.6, size * 0.9)
+		collision.shape = flame_core
+		collision.position.y = -size * 0.35
+	else:
+		var shape := CircleShape2D.new()
+		shape.radius = size
+		collision.shape = shape
 	add_child(collision)
 	queue_redraw()
 

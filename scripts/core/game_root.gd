@@ -4,6 +4,8 @@ const PLAYER_SCRIPT := preload("res://scripts/player/player.gd")
 const OBJECT_SCRIPT := preload("res://scripts/worlds/world_object.gd")
 const MOVING_PLATFORM_SCRIPT := preload("res://scripts/worlds/moving_platform.gd")
 const HOME_BACKGROUND := preload("res://assets/backgrounds/home_screen.png")
+const WORLD_SELECT_BACKGROUND := preload("res://assets/backgrounds/world_select.png")
+const PAUSE_MENU_ART := preload("res://assets/backgrounds/pause_menu.png")
 var LEVELS: Array[Dictionary] = []
 
 var state: String = "splash"
@@ -22,7 +24,10 @@ var hud_label: Label
 var progress_bar: ProgressBar
 var power_label: Label
 var touch_jump: Button
+var start_prompt: Button
 var panel: Control
+var splash_screen: CanvasLayer
+var level_select_screen: CanvasLayer
 var level_data: Dictionary
 var settings_music: HSlider
 var settings_sfx: HSlider
@@ -37,11 +42,14 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if state == "playing" and is_instance_valid(player):
-		level_time += delta
-		if player.position.y > 850.0:
-			_on_player_died()
-		if player.position.x >= level_length - 140.0:
-			_complete_level()
+		if not player.run_started and (Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("ui_left") or Input.is_action_just_pressed("ui_right")):
+			_begin_run()
+		if player.run_started:
+			level_time += delta
+			if player.position.y > 850.0:
+				_on_player_died()
+			if player.position.x >= level_length - 140.0:
+				_complete_level()
 		_update_hud()
 	if state == "playing" and Input.is_action_just_pressed("pause"):
 		_show_pause()
@@ -51,6 +59,7 @@ func _process(delta: float) -> void:
 func _build_ui() -> void:
 	ui = CanvasLayer.new()
 	ui.name = "Interface"
+	ui.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(ui)
 	panel = Control.new()
 	panel.name = "ScreenUI"
@@ -105,39 +114,43 @@ func _menu_art() -> Control:
 func _show_splash() -> void:
 	state = "splash"
 	_clear_ui()
-	_screen_background()
-	var title := _label("LAVA\nRUNNER", 76, Color("#fff0db"))
-	title.position = Vector2(0, 140)
-	title.size = Vector2(1280, 220)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	panel.add_child(title)
-	var subtitle := _label("THE VOLCANIC LANDS", 24, Color("#ffb34a"))
-	subtitle.position = Vector2(0, 370)
-	subtitle.size.x = 1280
-	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	panel.add_child(subtitle)
-	_add_button("TAP TO START", Vector2(490, 500), Vector2(300, 68), _show_main_menu, 27)
+	var splash_scene := load("res://scenes/splash/splash_screen.tscn") as PackedScene
+	if splash_scene == null:
+		push_error("Unable to load splash screen; opening the main menu instead.")
+		_show_main_menu()
+		return
+	var splash_instance := splash_scene.instantiate()
+	if splash_instance == null or not splash_instance is CanvasLayer:
+		push_error("Unable to create splash screen; opening the main menu instead.")
+		_show_main_menu()
+		return
+	splash_screen = splash_instance as CanvasLayer
+	splash_screen.name = "SplashScreen"
+	var splash_layout := splash_screen.get_node_or_null("SplashLayout")
+	if splash_layout == null or not splash_layout.has_signal("start_requested"):
+		push_error("Splash screen is missing its start signal; opening the main menu instead.")
+		splash_screen.queue_free()
+		splash_screen = null
+		_show_main_menu()
+		return
+	splash_layout.connect("start_requested", _on_splash_start_requested)
+	add_child(splash_screen)
+
+func _on_splash_start_requested() -> void:
+	if state != "splash":
+		return
+	if is_instance_valid(splash_screen):
+		splash_screen.queue_free()
+	splash_screen = null
+	_show_main_menu()
 
 func _show_main_menu() -> void:
 	_dispose_level_world()
+	_dispose_level_select_screen()
 	state = "menu"
 	_clear_ui()
 	_home_background()
-	var count_panel := Panel.new()
-	count_panel.position = Vector2(111, 25)
-	count_panel.size = Vector2(62, 43)
-	var count_style := StyleBoxFlat.new()
-	count_style.bg_color = Color("#111725", 0.98)
-	count_style.set_corner_radius_all(7)
-	count_panel.add_theme_stylebox_override("panel", count_style)
-	panel.add_child(count_panel)
-	var count_label := _label(str(SaveManager.total_coins), 30, Color.WHITE)
-	count_label.position = Vector2(-3, -2)
-	count_label.size = Vector2(68, 45)
-	count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	count_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	count_panel.add_child(count_label)
+	_add_coin_count_overlay()
 	_home_hotspot(Vector2(490, 581), Vector2(320, 120), _show_world_select)
 	_home_hotspot(Vector2(112, 594), Vector2(178, 105), _show_world_select)
 	_home_hotspot(Vector2(292, 594), Vector2(187, 105), _show_settings)
@@ -147,9 +160,25 @@ func _show_main_menu() -> void:
 	_home_hotspot(Vector2(1183, 14), Vector2(78, 78), _toggle_sfx)
 	_home_hotspot(Vector2(185, 18), Vector2(60, 65), func(): _show_toast("COIN SHOP COMING SOON", 1.4))
 
-func _home_background() -> void:
+func _add_coin_count_overlay() -> void:
+	var count_panel := Panel.new()
+	count_panel.position = Vector2(96, 25)
+	count_panel.size = Vector2(90, 43)
+	var count_style := StyleBoxFlat.new()
+	count_style.bg_color = Color("#111725", 0.98)
+	count_style.set_corner_radius_all(7)
+	count_panel.add_theme_stylebox_override("panel", count_style)
+	panel.add_child(count_panel)
+	var count_label := _label(str(SaveManager.total_coins), 30, Color.WHITE)
+	count_label.position = Vector2(0, -2)
+	count_label.size = Vector2(90, 45)
+	count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	count_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	count_panel.add_child(count_label)
+
+func _home_background(background_name: String = "HomeScreenArtwork") -> void:
 	var background := TextureRect.new()
-	background.name = "HomeScreenArtwork"
+	background.name = background_name
 	background.texture = HOME_BACKGROUND
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -175,113 +204,95 @@ func _home_hotspot(pos: Vector2, dimensions: Vector2, callback: Callable) -> But
 	return button
 
 func _toggle_music() -> void:
+	var return_to_world_select := state == "world_select"
 	SaveManager.music_volume = 0.0 if SaveManager.music_volume > 0.0 else 0.7
 	get_node("/root/AudioManager").set_music_volume(SaveManager.music_volume)
 	SaveManager.save_progress()
-	_show_main_menu()
+	_show_world_select() if return_to_world_select else _show_main_menu()
 
 func _toggle_sfx() -> void:
+	var return_to_world_select := state == "world_select"
 	SaveManager.sfx_volume = 0.0 if SaveManager.sfx_volume > 0.0 else 0.8
 	SaveManager.save_progress()
-	_show_main_menu()
+	_show_world_select() if return_to_world_select else _show_main_menu()
 
 func _show_world_select() -> void:
 	_dispose_level_world()
+	_dispose_level_select_screen()
 	state = "world_select"
 	_clear_ui()
-	_screen_background()
-	_add_button("BACK", Vector2(35, 28), Vector2(135, 50), _show_main_menu, 20)
-	var title := _label("CHOOSE YOUR WORLD", 45, Color("#fff0db"))
-	title.position = Vector2(0, 75)
-	title.size.x = 1280
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	panel.add_child(title)
-	var card := _card(Vector2(310, 200), Vector2(660, 330))
-	panel.add_child(card)
-	var world_title := _label("WORLD 1  •  VOLCANIC LANDS", 33, Color("#ffb34a"))
-	world_title.position = Vector2(350, 245)
-	world_title.size.x = 580
-	world_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	panel.add_child(world_title)
-	var desc := _label("%d fiery stages. Run, leap, collect and reach the gate." % LEVELS.size(), 21, Color("#fff4e7"))
-	desc.position = Vector2(350, 310)
-	desc.size.x = 580
-	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	panel.add_child(desc)
-	var progress := "Completed: %d / %d" % [SaveManager.completed.size(), LEVELS.size()]
-	var prog := _label(progress, 21, Color("#d9c9be"))
-	prog.position = Vector2(350, 355)
-	prog.size.x = 580
-	prog.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	panel.add_child(prog)
-	_add_button("ENTER WORLD", Vector2(485, 430), Vector2(310, 64), _show_level_select, 25)
-	var locked := _label("WORLD 2  •  COMING SOON", 17, Color("#91878a"))
-	locked.position = Vector2(0, 595)
-	locked.size.x = 1280
-	locked.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	panel.add_child(locked)
+	var background := TextureRect.new()
+	background.name = "WorldSelectArtwork"
+	background.texture = WORLD_SELECT_BACKGROUND
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	background.stretch_mode = TextureRect.STRETCH_SCALE
+	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(background)
+	_home_hotspot(Vector2(24, 617), Vector2(196, 82), _show_main_menu)
+	# Invisible hit areas line up with the controls printed into the map artwork.
+	_home_hotspot(Vector2(204, 14), Vector2(60, 70), func(): _show_toast("COIN SHOP COMING SOON", 1.4))
+	_home_hotspot(Vector2(1088, 14), Vector2(78, 78), _toggle_music)
+	_home_hotspot(Vector2(1183, 14), Vector2(78, 78), _toggle_sfx)
+	_home_hotspot(Vector2(44, 216), Vector2(290, 210), _show_level_select)
+	_home_hotspot(Vector2(426, 347), Vector2(123, 107), func(): _show_toast("DESERT DASH COMING SOON", 1.4))
+	_home_hotspot(Vector2(669, 343), Vector2(145, 110), func(): _show_toast("ICE REALM COMING SOON", 1.4))
+	_home_hotspot(Vector2(950, 335), Vector2(169, 115), func(): _show_toast("JUNGLE RUINS COMING SOON", 1.4))
+	_home_hotspot(Vector2(1140, 329), Vector2(130, 120), func(): _show_toast("SPACE RUN COMING SOON", 1.4))
 
 func _show_level_select() -> void:
 	_dispose_level_world()
+	_dispose_level_select_screen()
 	state = "level_select"
 	_clear_ui()
-	_screen_background()
-	_add_button("BACK", Vector2(35, 28), Vector2(135, 50), _show_world_select, 20)
-	var title := _label("VOLCANIC LANDS", 46, Color("#fff0db"))
-	title.position = Vector2(0, 55)
-	title.size.x = 1280
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	panel.add_child(title)
-	var scroll := ScrollContainer.new()
-	scroll.position = Vector2(30, 150)
-	scroll.size = Vector2(1220, 555)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	panel.add_child(scroll)
-	var cards := Control.new()
-	cards.custom_minimum_size = Vector2(1170, ceil(float(LEVELS.size()) / 5.0) * 330.0 + 30.0)
-	cards.size = cards.custom_minimum_size
-	scroll.add_child(cards)
-	for i in range(LEVELS.size()):
-		var idx := i + 1
-		var column := i % 5
-		var row := int(i / 5)
-		var x := 12.0 + float(column) * 230.0
-		var y := 18.0 + float(row) * 330.0
-		var card := _card(Vector2(x, y), Vector2(205, 315))
-		cards.add_child(card)
-		var is_locked := idx > SaveManager.unlocked_level
-		var heading := _label("LEVEL %02d" % idx, 24, Color("#ffb34a"))
-		heading.position = Vector2(x + 10, y + 32)
-		heading.size = Vector2(185, 35)
-		heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		cards.add_child(heading)
-		var name := _label(LEVELS[i].name, 17, Color("#fff4e7"))
-		name.position = Vector2(x + 14, y + 87)
-		name.size = Vector2(177, 62)
-		name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		cards.add_child(name)
-		var status := "LOCKED" if is_locked else ("COMPLETE" if SaveManager.completed.has(idx) else "READY")
-		var status_label := _label(status, 18, Color("#a59aa0") if is_locked else Color("#9cdb79"))
-		status_label.position = Vector2(x + 10, y + 152)
-		status_label.size = Vector2(185, 30)
-		status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		cards.add_child(status_label)
-		var record := _label("BEST %05d" % int(SaveManager.best_scores.get(str(idx), 0)), 15, Color("#d9c9be"))
-		record.position = Vector2(x + 10, y + 184)
-		record.size = Vector2(185, 25)
-		record.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		cards.add_child(record)
-		if not is_locked:
-			_add_button("PLAY", Vector2(x + 32, y + 222), Vector2(141, 47), func(): start_level(idx), 20, false, cards)
-		else:
-			_add_button("LOCKED", Vector2(x + 32, y + 222), Vector2(141, 47), func(): _show_level_select(), 17, true, cards)
+	var screen_scene := load("res://scenes/levels/level_select_screen.tscn") as PackedScene
+	if screen_scene == null:
+		push_error("Unable to load level selection screen.")
+		_show_world_select()
+		return
+	var screen_instance := screen_scene.instantiate()
+	if screen_instance == null or not screen_instance is CanvasLayer:
+		push_error("Unable to create level selection screen.")
+		_show_world_select()
+		return
+	level_select_screen = screen_instance as CanvasLayer
+	var layout := level_select_screen.get_node_or_null("LevelSelectLayout")
+	if layout == null:
+		push_error("Level selection screen has no layout root.")
+		level_select_screen.queue_free()
+		level_select_screen = null
+		_show_world_select()
+		return
+	add_child(level_select_screen)
+	layout.connect("back_requested", _on_level_select_back)
+	layout.connect("home_requested", _on_level_select_home)
+	layout.connect("play_level_requested", _on_level_select_play)
+	layout.call("configure", LevelManager.call("get_level_resources"), SaveManager)
 
-func _show_settings() -> void:
+func _on_level_select_back() -> void:
+	_dispose_level_select_screen()
+	_show_world_select()
+
+func _on_level_select_home() -> void:
+	_dispose_level_select_screen()
+	_show_main_menu()
+
+func _on_level_select_play(level_id: int) -> void:
+	if level_id < 1 or level_id > LevelManager.levels.size():
+		return
+	_dispose_level_select_screen()
+	start_level(level_id)
+
+func _dispose_level_select_screen() -> void:
+	if is_instance_valid(level_select_screen):
+		level_select_screen.queue_free()
+	level_select_screen = null
+
+func _show_settings(from_pause: bool = false) -> void:
 	state = "settings"
 	_clear_ui()
 	_screen_background()
-	_add_button("BACK", Vector2(35, 28), Vector2(135, 50), _show_main_menu, 20)
+	_add_button("BACK", Vector2(35, 28), Vector2(135, 50), _return_to_pause_menu if from_pause else _show_main_menu, 20)
 	var title := _label("SETTINGS", 48, Color("#fff0db"))
 	title.position = Vector2(0, 100)
 	title.size.x = 1280
@@ -331,7 +342,8 @@ func _show_about() -> void:
 	panel.add_child(body)
 
 func start_level(level: int) -> void:
-	if level < 1 or level > LevelManager.levels.size() or level > SaveManager.unlocked_level: return
+	if level < 1 or level > LevelManager.levels.size(): return
+	_dispose_level_select_screen()
 	current_level = level
 	level_data = LEVELS[level - 1]
 	level_length = float(level_data.length)
@@ -350,6 +362,7 @@ func start_level(level: int) -> void:
 	player.name = "Player"
 	player.position = start_position
 	player.run_speed = float(level_data.speed)
+	player.run_started = false
 	player.died.connect(_on_player_died)
 	player.damaged.connect(func(_health: int): _update_hud())
 	world.add_child(player)
@@ -364,10 +377,6 @@ func start_level(level: int) -> void:
 	player.add_child(camera)
 	camera.make_current()
 	_build_hud()
-	if current_level == 1 and enable_tutorial_prompts:
-		_tutorial_sequence()
-	else:
-		_show_toast("REACH THE GATE", 1.7)
 
 func _build_level_world() -> void:
 	var bg := Node2D.new()
@@ -430,6 +439,8 @@ func _build_level_world() -> void:
 		_spawn_object("coin", Vector2(coin_data[0], coin_data[1]), 13.0)
 	for hazard in level_data.hazards:
 		_spawn_hazard(Vector2(hazard[0], hazard[1]), str(hazard[2]))
+	for box in level_data.get("boxes", []):
+		_add_box_obstacle(float(box[0]), float(box[1]), float(box[2]), float(box[3]))
 	for enemy in level_data.enemies:
 		var obj := _spawn_object(str(enemy[2]), Vector2(enemy[0], enemy[1]), 20.0)
 		obj.patrol_left = float(enemy[0]) - 85.0
@@ -483,12 +494,47 @@ func _add_platform(x: float, top: float, width: float, kind: String) -> void:
 		sensor_shape.shape = sensor_rect
 		sensor.add_child(sensor_shape)
 		world.add_child(sensor)
+		var platform_ref: WeakRef = weakref(platform)
 		sensor.body_entered.connect(func(body: Node2D):
-			if body is RunnerPlayer and not platform.get_meta("triggered", false):
-				platform.set_meta("triggered", true)
+			var live_platform := platform_ref.get_ref() as Node2D
+			if body is RunnerPlayer and is_instance_valid(live_platform) and not live_platform.get_meta("triggered", false):
+				live_platform.set_meta("triggered", true)
 				var timer := get_tree().create_timer(0.7)
-				timer.timeout.connect(func(): if is_instance_valid(platform): platform.queue_free())
+				timer.timeout.connect(func():
+					var platform_to_remove := platform_ref.get_ref() as Node2D
+					if is_instance_valid(platform_to_remove):
+						platform_to_remove.queue_free()
+				)
 		)
+
+func _add_box_obstacle(center_x: float, ground_y: float, width: float, height: float) -> void:
+	var box := StaticBody2D.new()
+	box.name = "BoxObstacle"
+	box.position = Vector2(center_x, ground_y - height * 0.5)
+	box.add_to_group("obstacles")
+	var collision := CollisionShape2D.new()
+	var shape := RectangleShape2D.new()
+	shape.size = Vector2(width, height)
+	collision.shape = shape
+	box.add_child(collision)
+	var face := Polygon2D.new()
+	face.polygon = PackedVector2Array([
+		Vector2(-width * 0.5, -height * 0.5), Vector2(width * 0.5, -height * 0.5),
+		Vector2(width * 0.5, height * 0.5), Vector2(-width * 0.5, height * 0.5)
+	])
+	face.color = Color("#a65c32")
+	box.add_child(face)
+	var top_highlight := Line2D.new()
+	top_highlight.width = 4.0
+	top_highlight.default_color = Color("#e49a4b")
+	top_highlight.points = PackedVector2Array([Vector2(-width * 0.5 + 2, -height * 0.5 + 2), Vector2(width * 0.5 - 2, -height * 0.5 + 2)])
+	box.add_child(top_highlight)
+	var seam := Line2D.new()
+	seam.width = 2.0
+	seam.default_color = Color("#70402f")
+	seam.points = PackedVector2Array([Vector2(-width * 0.5 + 3, 0), Vector2(width * 0.5 - 3, 0)])
+	box.add_child(seam)
+	world.add_child(box)
 
 func _spawn_object(kind: String, pos: Vector2, size: float) -> WorldObject:
 	var obj: WorldObject = OBJECT_SCRIPT.new()
@@ -568,10 +614,39 @@ func _build_hud() -> void:
 	power_label.size = Vector2(450, 28)
 	panel.add_child(power_label)
 	_add_button("Ⅱ", Vector2(1170, 24), Vector2(76, 66), _show_pause, 30)
-	touch_jump = _add_button("JUMP", Vector2(1070, 565), Vector2(165, 105), func(): Input.action_press("jump"); get_tree().create_timer(0.12).timeout.connect(func(): Input.action_release("jump")), 25)
-	touch_jump.button_down.connect(func(): Input.action_press("jump"))
+	var touch_left := _add_touch_control("◀", Vector2(40, 560), Vector2(82, 82))
+	touch_left.button_down.connect(func():
+		_begin_run()
+		Input.action_press("ui_left")
+	)
+	touch_left.button_up.connect(func(): Input.action_release("ui_left"))
+	var touch_right := _add_touch_control("▶", Vector2(138, 560), Vector2(82, 82))
+	touch_right.button_down.connect(func():
+		_begin_run()
+		Input.action_press("ui_right")
+	)
+	touch_right.button_up.connect(func(): Input.action_release("ui_right"))
+	touch_jump = _add_touch_control("▲", Vector2(1158, 556), Vector2(92, 92))
+	touch_jump.button_down.connect(func():
+		_begin_run()
+		Input.action_press("jump")
+	)
 	touch_jump.button_up.connect(func(): Input.action_release("jump"))
+	if not player.run_started:
+		start_prompt = _add_button("TAP TO START", Vector2(465, 535), Vector2(350, 72), _begin_run, 25)
 	_update_hud()
+
+func _begin_run() -> void:
+	if state != "playing" or not is_instance_valid(player) or player.run_started:
+		return
+	player.begin_run()
+	if is_instance_valid(start_prompt):
+		start_prompt.queue_free()
+	start_prompt = null
+	if current_level == 1 and enable_tutorial_prompts:
+		_tutorial_sequence()
+	else:
+		_show_toast("REACH THE GATE", 1.7)
 
 func _update_hud() -> void:
 	if not is_instance_valid(hud_label) or not is_instance_valid(player): return
@@ -588,30 +663,59 @@ func _show_pause() -> void:
 	if state != "playing": return
 	state = "paused"
 	get_tree().paused = true
+	if is_instance_valid(toast):
+		toast.visible = false
 	_clear_ui()
 	var shade := ColorRect.new()
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.color = Color(0.06, 0.04, 0.08, 0.78)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	panel.add_child(shade)
-	var title := _label("PAUSED", 54, Color("#fff0db"))
-	title.position = Vector2(0, 145)
-	title.size.x = 1280
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	panel.add_child(title)
-	_add_button("RESUME", Vector2(500, 260), Vector2(280, 58), _resume, 24)
-	_add_button("RESTART", Vector2(500, 335), Vector2(280, 58), func(): _resume(); start_level(current_level), 24)
-	_add_button("SETTINGS", Vector2(500, 410), Vector2(280, 58), _show_pause_settings, 24)
-	_add_button("MAIN MENU", Vector2(500, 485), Vector2(280, 58), func(): _resume(); _show_main_menu(), 24)
+	var viewport_size := get_viewport_rect().size
+	var pause_scale := minf(viewport_size.y * 0.82 / 309.0, viewport_size.x * 0.44 / 230.0)
+	var artwork_size := Vector2(230.0, 309.0) * pause_scale
+	var artwork_origin := (viewport_size - artwork_size) * 0.5
+	var artwork := TextureRect.new()
+	artwork.name = "PauseMenuArtwork"
+	artwork.texture = PAUSE_MENU_ART
+	artwork.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	artwork.stretch_mode = TextureRect.STRETCH_SCALE
+	artwork.position = artwork_origin
+	artwork.size = artwork_size
+	artwork.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(artwork)
+	_add_pause_hotspot("PauseClose", Vector2(178, 0), Vector2(48, 42), artwork_origin, pause_scale, _resume)
+	_add_pause_hotspot("PauseResume", Vector2(30, 44), Vector2(157, 45), artwork_origin, pause_scale, _resume)
+	_add_pause_hotspot("PauseReplay", Vector2(30, 100), Vector2(157, 45), artwork_origin, pause_scale, func(): _resume(); start_level(current_level))
+	_add_pause_hotspot("PauseMap", Vector2(30, 157), Vector2(157, 44), artwork_origin, pause_scale, func(): _resume(); _show_level_select())
+	_add_pause_hotspot("PauseSettings", Vector2(30, 213), Vector2(157, 45), artwork_origin, pause_scale, _show_pause_settings)
+
+func _add_pause_hotspot(hotspot_name: String, artwork_pos: Vector2, artwork_size: Vector2, artwork_origin: Vector2, scale: float, callback: Callable) -> Button:
+	var button := Button.new()
+	button.name = hotspot_name
+	button.text = ""
+	button.focus_mode = Control.FOCUS_NONE
+	button.position = artwork_origin + artwork_pos * scale
+	button.size = artwork_size * scale
+	for style_name in ["normal", "hover", "pressed", "focus"]:
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(1.0, 1.0, 1.0, 0.0)
+		style.border_color = Color(1.0, 1.0, 1.0, 0.0)
+		style.set_border_width_all(0)
+		button.add_theme_stylebox_override(style_name, style)
+	button.pressed.connect(callback)
+	panel.add_child(button)
+	return button
 
 func _show_pause_settings() -> void:
 	get_tree().paused = false
-	_show_settings()
-	var back_buttons := panel.find_children("Button", "Button", true, false)
-	for button in back_buttons:
-		if button is Button and button.text == "BACK":
-			button.pressed.disconnect(_show_main_menu)
-			button.pressed.connect(_show_pause)
+	_show_settings(true)
 	get_tree().paused = true
+
+func _return_to_pause_menu() -> void:
+	get_tree().paused = false
+	state = "playing"
+	_show_pause()
 
 func _resume() -> void:
 	get_tree().paused = false
@@ -634,7 +738,7 @@ func _on_player_died() -> void:
 	panel.add_child(title)
 	_add_result_summary()
 	_add_button("RETRY", Vector2(410, 440), Vector2(220, 64), func(): start_level(current_level), 24)
-	_add_button("LEVELS", Vector2(650, 440), Vector2(220, 64), _show_level_select, 24)
+	_add_button("STAGES", Vector2(650, 440), Vector2(220, 64), _show_level_select, 24)
 
 func _complete_level() -> void:
 	if state != "playing": return
@@ -647,7 +751,7 @@ func _complete_level() -> void:
 	var stars := 1
 	if performance_score >= int(thresholds[0]): stars = 2
 	if performance_score >= int(thresholds[1]): stars = 3
-	SaveManager.complete_level(current_level, run_score, run_coins)
+	SaveManager.complete_level(current_level, run_score, run_coins, stars)
 	_clear_ui()
 	var shade := ColorRect.new()
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -706,6 +810,34 @@ func _label(text_value: String, font_size: int, color: Color) -> Label:
 	label.add_theme_constant_override("shadow_offset_x", 2)
 	label.add_theme_constant_override("shadow_offset_y", 3)
 	return label
+
+func _noop() -> void:
+	pass
+
+func _add_touch_control(icon: String, pos: Vector2, dimensions: Vector2) -> Button:
+	var button := Button.new()
+	button.text = icon
+	button.position = pos
+	button.size = dimensions
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_size_override("font_size", 39)
+	button.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.92))
+	button.add_theme_color_override("font_hover_color", Color.WHITE)
+	button.add_theme_color_override("font_pressed_color", Color("#ffdf8a"))
+	for style_name in ["normal", "hover", "pressed", "focus", "disabled"]:
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(0.14, 0.11, 0.17, 0.34)
+		if style_name == "hover":
+			style.bg_color = Color(0.3, 0.22, 0.24, 0.48)
+		elif style_name == "pressed":
+			style.bg_color = Color(0.65, 0.3, 0.18, 0.52)
+		style.border_color = Color(1.0, 0.95, 0.9, 0.72)
+		style.set_border_width_all(2)
+		style.set_corner_radius_all(int(dimensions.x * 0.5))
+		button.add_theme_stylebox_override(style_name, style)
+	button.pressed.connect(func(): get_node("/root/AudioManager").play_tone(550.0, 0.055))
+	panel.add_child(button)
+	return button
 
 func _card(pos: Vector2, dimensions: Vector2) -> Panel:
 	var item := Panel.new()

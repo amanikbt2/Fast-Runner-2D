@@ -2,94 +2,84 @@
   {
     "name": "THE FIRST SPARK",
     "desc": "A gentle introduction to the volcanic lands.",
-    "length": 3900,
-    "speed": 285,
+    "length": 3600,
+    "speed": 250,
     "platforms": [
       [
         0,
         520,
-        850,
+        900,
         "grass"
       ],
       [
         1000,
-        500,
-        570,
+        510,
+        640,
         "rock"
       ],
       [
-        1710,
-        470,
-        520,
+        1760,
+        490,
+        650,
         "grass"
       ],
       [
-        2390,
+        2530,
         500,
-        550,
-        "rock"
-      ],
-      [
-        3100,
-        480,
-        850,
+        1100,
         "grass"
       ]
     ],
     "coins": [
       [
-        330,
+        300,
         455
       ],
       [
-        430,
+        440,
         430
       ],
       [
-        530,
-        405
+        580,
+        455
       ],
       [
-        1120,
-        430
+        1090,
+        445
       ],
       [
-        1230,
-        400
+        1240,
+        420
       ],
       [
         1840,
-        405
+        425
       ],
       [
-        1950,
-        380
+        1980,
+        400
       ],
       [
-        2510,
-        430
+        2640,
+        435
       ],
       [
-        2630,
-        395
-      ],
-      [
-        3230,
+        2800,
         410
       ],
       [
-        3350,
-        380
-      ],
-      [
-        3470,
-        380
+        3000,
+        410
       ]
     ],
     "hazards": [],
     "enemies": [],
+    "boxes": [
+      [680, 520, 38, 42],
+      [1400, 510, 38, 42]
+    ],
     "powerups": [],
-    "target_coins": 8,
+    "target_coins": 7,
     "star_thresholds": [
       300,
       800
@@ -99,7 +89,7 @@
     "name": "ROCKY CROSSING",
     "desc": "Watch your step and mind the lava slimes.",
     "length": 4750,
-    "speed": 290,
+    "speed": 265,
     "platforms": [
       [
         0,
@@ -200,7 +190,13 @@
         420
       ]
     ],
-    "hazards": [],
+    "hazards": [
+      [
+        1510,
+        500,
+        "fire"
+      ]
+    ],
     "enemies": [
       [
         1000,
@@ -213,18 +209,24 @@
         "enemy"
       ]
     ],
-    "powerups": [],
+    "powerups": [
+      [
+        2130,
+        405,
+        "shield"
+      ]
+    ],
     "target_coins": 8,
     "star_thresholds": [
-      300,
-      800
+      500,
+      1050
     ]
   },
   {
     "name": "THE FIRE CAVERNS",
     "desc": "Read the warning lights and use your shield well.",
     "length": 5050,
-    "speed": 295,
+    "speed": 280,
     "platforms": [
       [
         0,
@@ -332,6 +334,11 @@
         3260,
         465,
         "fire"
+      ],
+      [
+        4380,
+        445,
+        "rockfall"
       ]
     ],
     "enemies": [
@@ -351,19 +358,24 @@
         3710,
         410,
         "magnet"
+      ],
+      [
+        4540,
+        420,
+        "speed"
       ]
     ],
     "target_coins": 8,
     "star_thresholds": [
-      300,
-      800
+      650,
+      1250
     ]
   },
   {
     "name": "THE BURNING BRIDGE",
     "desc": "Keep moving across the broken bridge.",
     "length": 5400,
-    "speed": 300,
+    "speed": 295,
     "platforms": [
       [
         0,
@@ -487,6 +499,11 @@
         3490,
         475,
         "fire"
+      ],
+      [
+        4260,
+        410,
+        "fire"
       ]
     ],
     "enemies": [
@@ -511,19 +528,24 @@
         3900,
         400,
         "shield"
+      ],
+      [
+        4700,
+        430,
+        "magnet"
       ]
     ],
     "target_coins": 8,
     "star_thresholds": [
-      300,
-      800
+      800,
+      1500
     ]
   },
   {
     "name": "THE VOLCANO HEART",
     "desc": "The final run through the heart of the volcano.",
     "length": 5900,
-    "speed": 305,
+    "speed": 310,
     "platforms": [
       [
         0,
@@ -661,6 +683,11 @@
         4580,
         435,
         "fire"
+      ],
+      [
+        5330,
+        435,
+        "fire"
       ]
     ],
     "enemies": [
@@ -672,6 +699,11 @@
       [
         3540,
         415,
+        "fire_enemy"
+      ],
+      [
+        5200,
+        445,
         "fire_enemy"
       ]
     ],
@@ -694,8 +726,8 @@
     ],
     "target_coins": 8,
     "star_thresholds": [
-      300,
-      800
+      950,
+      1750
     ]
   }
 ]

@@ -8,8 +8,8 @@ Generated tones provide button and gameplay sound feedback. A background music t
 
 Open this folder (`Mario1`) in Godot 4.6.3 and press **F6** or **F5**. The main scene is `res://scenes/main/main.tscn`.
 
-- Desktop: Space, W, or Up Arrow jumps; Escape pauses; R restarts the current stage.
-- Android: use the large on-screen JUMP button and pause button. Set the device to landscape.
+- Desktop: Left/Right Arrow moves; Space, W, or Up Arrow jumps; Escape pauses; R restarts the current stage.
+- Android: use the on-screen direction and JUMP buttons, plus pause. Set the device to landscape.
 
 ## Project layout
 
@@ -18,14 +18,15 @@ Open this folder (`Mario1`) in Godot 4.6.3 and press **F6** or **F5**. The main 
 - `scripts/player/`: player controller and generated visual.
 - `scripts/worlds/`: reusable interactive world object.
 - `scripts/levels/`: level registry and JSON loader.
-- `resources/levels/levels.json`: five level definitions and layouts.
+- `scripts/levels/level_data.gd` and `resources/levels/world_1/`: reusable level metadata resources for names and difficulty.
+- `resources/levels/levels.json`: five World 1 gameplay layouts.
 - `assets/backgrounds/home_screen.png`: supplied main-menu artwork; remaining asset folders are ready for replacement art and audio.
 - `interface/`: reserved for extracted UI scenes as the UI grows.
 - `documentation/`: architecture notes.
 
 ## Level system
 
-`LevelManager` loads level dictionaries from `resources/levels/levels.json`; `GameRoot` builds the common world, HUD and player and applies each level's distinct platforms, collectibles, hazards, enemies and power-ups. The level list and selection cards grow from the JSON data. Level progress is gated by `SaveManager`.
+`LevelManager` loads gameplay layouts from `resources/levels/levels.json` and matching `LevelData` resources from `resources/levels/world_1/`. `GameRoot` builds the common world, HUD and player and applies each level's distinct platforms, collectibles, hazards, enemies and power-ups. The checkpoint map and previews use the resource metadata; completion and unlock progress comes from `SaveManager`.
 
 To add level 6, append a definition to the JSON with a unique name, geometry, objects and score thresholds. The level registry, unlock flow, final-stage check and scrollable level selection use the number of definitions automatically. Open and test the new layout in Godot.
 
