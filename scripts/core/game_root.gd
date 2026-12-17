@@ -3,7 +3,7 @@ extends Node2D
 const PLAYER_SCRIPT := preload("res://scripts/player/player.gd")
 const OBJECT_SCRIPT := preload("res://scripts/worlds/world_object.gd")
 const MOVING_PLATFORM_SCRIPT := preload("res://scripts/worlds/moving_platform.gd")
-const HOME_BACKGROUND := preload("res://assets/backgrounds/home_volcano.png")
+const HOME_BACKGROUND := preload("res://assets/backgrounds/home_screen.png")
 var LEVELS: Array[Dictionary] = []
 
 var state: String = "splash"
@@ -124,21 +124,32 @@ func _show_main_menu() -> void:
 	state = "menu"
 	_clear_ui()
 	_home_background()
-	_home_coin_counter()
-	_home_icon_button(Vector2(1116, 24), "♫" if SaveManager.music_volume > 0.0 else "×", _toggle_music)
-	_home_icon_button(Vector2(1190, 24), "◖))" if SaveManager.sfx_volume > 0.0 else "◖×", _toggle_sfx)
-	_home_title("FAST", Vector2(355, 8), Vector2(590, 105), 84, Color("#f5f1ef"), Color("#312331"))
-	_home_title("RUNNER", Vector2(330, 92), Vector2(630, 125), 100, Color("#ff9f0b"), Color("#651e13"))
-	_home_character()
-	_home_button("▶   PLAY", Vector2(490, 282), Vector2(300, 77), Color("#ffb817"), _show_world_select, 29)
-	_home_button("◎   WORLDS", Vector2(493, 378), Vector2(294, 67), Color("#078fe8"), _show_world_select, 25)
-	_home_button("⚙   SETTINGS", Vector2(493, 452), Vector2(294, 67), Color("#8539e8"), _show_settings, 24)
-	_home_button("ⓘ   ABOUT", Vector2(493, 526), Vector2(294, 67), Color("#53c91a"), _show_about, 25)
-	_home_button("⇥   EXIT", Vector2(493, 600), Vector2(294, 67), Color("#ec2922"), func(): get_tree().quit(), 25)
+	var count_panel := Panel.new()
+	count_panel.position = Vector2(111, 25)
+	count_panel.size = Vector2(62, 43)
+	var count_style := StyleBoxFlat.new()
+	count_style.bg_color = Color("#111725", 0.98)
+	count_style.set_corner_radius_all(7)
+	count_panel.add_theme_stylebox_override("panel", count_style)
+	panel.add_child(count_panel)
+	var count_label := _label(str(SaveManager.total_coins), 30, Color.WHITE)
+	count_label.position = Vector2(-3, -2)
+	count_label.size = Vector2(68, 45)
+	count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	count_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	count_panel.add_child(count_label)
+	_home_hotspot(Vector2(440, 270), Vector2(400, 98), _show_world_select)
+	_home_hotspot(Vector2(475, 370), Vector2(330, 75), _show_world_select)
+	_home_hotspot(Vector2(475, 445), Vector2(330, 73), _show_settings)
+	_home_hotspot(Vector2(475, 520), Vector2(330, 72), _show_about)
+	_home_hotspot(Vector2(475, 594), Vector2(330, 72), func(): get_tree().quit())
+	_home_hotspot(Vector2(1088, 14), Vector2(78, 78), _toggle_music)
+	_home_hotspot(Vector2(1183, 14), Vector2(78, 78), _toggle_sfx)
+	_home_hotspot(Vector2(203, 20), Vector2(55, 65), func(): _show_toast("COIN SHOP COMING SOON", 1.4))
 
 func _home_background() -> void:
 	var background := TextureRect.new()
-	background.name = "HomeVolcanoBackground"
+	background.name = "HomeScreenArtwork"
 	background.texture = HOME_BACKGROUND
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -146,123 +157,22 @@ func _home_background() -> void:
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(background)
 
-func _home_title(text_value: String, pos: Vector2, dimensions: Vector2, font_size: int, color: Color, outline: Color) -> void:
-	var title := _label(text_value, font_size, color)
-	title.position = pos
-	title.size = dimensions
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	title.add_theme_color_override("font_outline_color", outline)
-	title.add_theme_constant_override("outline_size", 8)
-	title.add_theme_color_override("font_shadow_color", Color("#1b1420"))
-	title.add_theme_constant_override("shadow_offset_x", 6)
-	title.add_theme_constant_override("shadow_offset_y", 8)
-	panel.add_child(title)
-
-func _home_character() -> void:
-	var hero: RunnerPlayer = PLAYER_SCRIPT.new()
-	hero.name = "MenuRunner"
-	hero.position = Vector2(188, 562)
-	hero.scale = Vector2(3.1, 3.1)
-	hero.run_speed = 0.0
-	hero.set_physics_process(false)
-	hero.set_process(false)
-	hero.collision_layer = 0
-	hero.collision_mask = 0
-	panel.add_child(hero)
-
-func _home_coin_counter() -> void:
-	var counter := Panel.new()
-	counter.position = Vector2(25, 25)
-	counter.size = Vector2(175, 62)
-	var counter_style := StyleBoxFlat.new()
-	counter_style.bg_color = Color("#21182d", 0.95)
-	counter_style.border_color = Color("#574261")
-	counter_style.set_border_width_all(3)
-	counter_style.set_corner_radius_all(29)
-	counter_style.shadow_color = Color("#130d1d", 0.75)
-	counter_style.shadow_size = 6
-	counter_style.shadow_offset = Vector2(0, 4)
-	counter.add_theme_stylebox_override("panel", counter_style)
-	panel.add_child(counter)
-	var coin := Panel.new()
-	coin.position = Vector2(5, 3)
-	coin.size = Vector2(56, 56)
-	var coin_style := StyleBoxFlat.new()
-	coin_style.bg_color = Color("#ffbb23")
-	coin_style.border_color = Color("#ffe77a")
-	coin_style.set_border_width_all(3)
-	coin_style.set_corner_radius_all(28)
-	coin.add_theme_stylebox_override("panel", coin_style)
-	counter.add_child(coin)
-	var coin_mark := _label("$", 31, Color("#fff4bd"))
-	coin_mark.position = Vector2(0, 4)
-	coin_mark.size = Vector2(56, 48)
-	coin_mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	coin_mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	coin_mark.add_theme_color_override("font_outline_color", Color("#d67a12"))
-	coin_mark.add_theme_constant_override("outline_size", 2)
-	coin.add_child(coin_mark)
-	var count := _label(str(SaveManager.total_coins), 30, Color.WHITE)
-	count.position = Vector2(72, 7)
-	count.size = Vector2(92, 46)
-	count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	counter.add_child(count)
-
-func _home_icon_button(pos: Vector2, icon: String, callback: Callable) -> Button:
+func _home_hotspot(pos: Vector2, dimensions: Vector2, callback: Callable) -> Button:
 	var button := Button.new()
-	button.text = icon
-	button.position = pos
-	button.size = Vector2(58, 58)
-	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_size_override("font_size", 24)
-	button.add_theme_color_override("font_color", Color("#fff8f1"))
-	for style_name in ["normal", "hover", "pressed"]:
-		var style := StyleBoxFlat.new()
-		style.bg_color = Color("#251b31", 0.94)
-		if style_name == "hover": style.bg_color = Color("#40304c")
-		if style_name == "pressed": style.bg_color = Color("#17111f")
-		style.border_color = Color("#66516f")
-		style.set_border_width_all(3)
-		style.set_corner_radius_all(29)
-		style.shadow_color = Color("#140e1d", 0.75)
-		style.shadow_size = 5
-		style.shadow_offset = Vector2(0, 3)
-		button.add_theme_stylebox_override(style_name, style)
-	button.pressed.connect(callback)
-	panel.add_child(button)
-	return button
-
-func _home_button(text_value: String, pos: Vector2, dimensions: Vector2, color: Color, callback: Callable, font_size: int) -> void:
-	var button := Button.new()
-	button.text = text_value
 	button.position = pos
 	button.size = dimensions
+	button.text = ""
 	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_size_override("font_size", font_size)
-	button.add_theme_color_override("font_color", Color("#fffdfb"))
-	button.add_theme_color_override("font_hover_color", Color.WHITE)
-	button.add_theme_color_override("font_pressed_color", Color("#fff1cf"))
-	button.add_theme_color_override("font_shadow_color", Color("#572a20"))
-	button.add_theme_constant_override("shadow_offset_x", 2)
-	button.add_theme_constant_override("shadow_offset_y", 3)
-	for style_name in ["normal", "hover", "pressed"]:
+	for style_name in ["normal", "hover", "pressed", "focus"]:
 		var style := StyleBoxFlat.new()
-		style.bg_color = color
-		if style_name == "hover": style.bg_color = color.lightened(0.13)
-		if style_name == "pressed": style.bg_color = color.darkened(0.13)
-		style.border_color = Color("#342238")
-		style.set_border_width_all(5)
-		style.set_corner_radius_all(28)
-		style.shadow_color = Color("#1b1020", 0.85)
-		style.shadow_size = 8
-		style.shadow_offset = Vector2(0, 6)
-		style.content_margin_left = 12
-		style.content_margin_right = 12
+		style.bg_color = Color(1.0, 1.0, 1.0, 0.0)
+		style.border_color = Color(1.0, 1.0, 1.0, 0.0)
+		style.set_border_width_all(0)
 		button.add_theme_stylebox_override(style_name, style)
 	button.pressed.connect(callback)
 	button.pressed.connect(func(): get_node("/root/AudioManager").play_tone(550.0, 0.055))
 	panel.add_child(button)
+	return button
 
 func _toggle_music() -> void:
 	SaveManager.music_volume = 0.0 if SaveManager.music_volume > 0.0 else 0.7

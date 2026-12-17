@@ -6,3 +6,4 @@
 - Added five authored stages, runner movement, collectible scoring, hazards, enemies and power-ups.
 - Added splash, menu, world/level selection, gameplay HUD, pause, settings and result screens.
 - Added local progress and settings persistence.
+- Redesigned the home screen around the supplied FAST RUNNER artwork with interactive hit areas and a live coin total.

@@ -19,7 +19,7 @@ Open this folder (`Mario1`) in Godot 4.6.3 and press **F6** or **F5**. The main 
 - `scripts/worlds/`: reusable interactive world object.
 - `scripts/levels/`: level registry and JSON loader.
 - `resources/levels/levels.json`: five level definitions and layouts.
-- `assets/`: reserved folders for replacing generated art and adding audio.
+- `assets/backgrounds/home_screen.png`: supplied main-menu artwork; remaining asset folders are ready for replacement art and audio.
 - `interface/`: reserved for extracted UI scenes as the UI grows.
 - `documentation/`: architecture notes.
 

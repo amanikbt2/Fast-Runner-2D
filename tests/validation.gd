@@ -45,7 +45,16 @@ func run_validation() -> void:
 			assert(rise <= 120.0, "%s has a platform rise beyond the estimated jump height" % level.name)
 	assert(game.get("state") == "splash", "Splash screen did not initialize")
 	game.call("_show_main_menu")
+	await process_frame
 	assert(game.get("state") == "menu", "Main menu did not open")
+	assert(game.get("panel").get_node_or_null("HomeScreenArtwork") != null, "Supplied home artwork was not applied")
+	var home_buttons: Array[Node] = game.get("panel").find_children("*", "Button", true, false)
+	assert(home_buttons.size() == 8, "Home screen buttons and icon hit areas are missing")
+	for button in home_buttons:
+		if button is Button and button.position == Vector2(440, 270):
+			button.emit_signal("pressed")
+			break
+	assert(game.get("state") == "world_select", "Home PLAY hit area did not open world selection")
 	game.call("_show_world_select")
 	assert(game.get("state") == "world_select", "World selection did not open")
 	game.call("_show_level_select")
