@@ -2,15 +2,34 @@ extends Node2D
 
 var idle_time: float = 0.0
 var base_y: float = 0.0
+var rng := RandomNumberGenerator.new()
+var blink_cooldown: float = 0.0
+var blink_time_left: float = 0.0
+var look_cooldown: float = 0.0
+var look_direction: float = 0.0
 
 func _ready() -> void:
 	base_y = position.y
+	rng.randomize()
+	blink_cooldown = rng.randf_range(1.8, 4.2)
+	look_cooldown = rng.randf_range(1.5, 3.5)
 	set_process(true)
 
 func _process(delta: float) -> void:
 	idle_time += delta
+	if blink_time_left > 0.0:
+		blink_time_left = maxf(0.0, blink_time_left - delta)
+	else:
+		blink_cooldown -= delta
+		if blink_cooldown <= 0.0:
+			blink_time_left = 0.13
+			blink_cooldown = rng.randf_range(2.0, 5.0)
+	look_cooldown -= delta
+	if look_cooldown <= 0.0:
+		look_direction = float(rng.randi_range(-1, 1))
+		look_cooldown = rng.randf_range(2.2, 4.8)
 	position.y = base_y + sin(idle_time * 2.1) * 2.5
-	rotation = sin(idle_time * 1.4) * 0.012
+	rotation = sin(idle_time * 1.4) * 0.012 + look_direction * 0.018
 	queue_redraw()
 
 func _draw() -> void:
@@ -93,12 +112,18 @@ func _draw() -> void:
 		Vector2(9, -108), Vector2(19, -102), Vector2(16, -91),
 		Vector2(8, -86), Vector2(-10, -87), Vector2(-18, -92)
 	], Color("#202a38"), Color("#101722"))
-	_draw_shape([
-		Vector2(-12, -106), Vector2(-2, -104), Vector2(-9, -101)
-	], Color("#fff0d5"), Color.TRANSPARENT)
-	_draw_shape([
-		Vector2(3, -104), Vector2(14, -107), Vector2(9, -101)
-	], Color("#fff0d5"), Color.TRANSPARENT)
+	if blink_time_left > 0.0:
+		draw_line(Vector2(-13, -103), Vector2(-3, -103), Color("#fff0d5"), 2.5, true)
+		draw_line(Vector2(4, -103), Vector2(14, -103), Color("#fff0d5"), 2.5, true)
+	else:
+		_draw_shape([
+			Vector2(-12, -106), Vector2(-2, -104), Vector2(-9, -101)
+		], Color("#fff0d5"), Color.TRANSPARENT)
+		_draw_shape([
+			Vector2(3, -104), Vector2(14, -107), Vector2(9, -101)
+		], Color("#fff0d5"), Color.TRANSPARENT)
+		draw_circle(Vector2(-7 + look_direction * 2.0, -103.5), 1.7, Color("#172230"))
+		draw_circle(Vector2(9 + look_direction * 2.0, -103.5), 1.7, Color("#172230"))
 	draw_line(Vector2(-15, -110), Vector2(-3, -108), Color("#172230"), 3.0)
 	draw_line(Vector2(4, -108), Vector2(17, -111), Color("#172230"), 3.0)
 
